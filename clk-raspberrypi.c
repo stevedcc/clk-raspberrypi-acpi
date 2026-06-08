@@ -509,22 +509,23 @@ static int raspberrypi_clk_probe(struct platform_device *pdev)
 	int ret;
 
 	/*
-	 * We can be probed either through the an old-fashioned
-	 * platform device registration or through a DT node that is a
-	 * child of the firmware node. Handle both cases.
+	 * We can be probed through an old-fashioned platform device
+	 * registration, a DT child node of the firmware node, or (on
+	 * UEFI-booted systems) an ACPI-enumerated platform device.
 	 */
 	if (dev->of_node)
 		firmware_node = of_get_parent(dev->of_node);
 	else
 		firmware_node = of_find_compatible_node(NULL, NULL,
 							"raspberrypi,bcm2835-firmware");
-	if (!firmware_node) {
-		dev_err(dev, "Missing firmware node\n");
-		return -ENOENT;
+
+	if (firmware_node) {
+		firmware = devm_rpi_firmware_get(&pdev->dev, firmware_node);
+		of_node_put(firmware_node);
+	} else {
+		firmware = devm_rpi_firmware_get_acpi(&pdev->dev);
 	}
 
-	firmware = devm_rpi_firmware_get(&pdev->dev, firmware_node);
-	of_node_put(firmware_node);
 	if (!firmware)
 		return -EPROBE_DEFER;
 
